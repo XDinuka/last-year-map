@@ -13,7 +13,9 @@ npm run build     # static site in dist/, works in any subfolder
 npm run data      # rebuild public/data from Natural Earth and GeoNames
 ```
 
-Host `dist/` on any static host. Export needs WebCodecs with H.264: recent
+Every push to `main` is tested and published to GitHub Pages
+(`.github/workflows/pages.yml`; in Settings → Pages the source must be **GitHub
+Actions**). `dist/` also works on any other static host. Export needs WebCodecs with H.264: recent
 Chrome or Edge, or Safari 16.4 or later.
 
 ## How it is built
