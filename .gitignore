@@ -1,0 +1,22 @@
+node_modules/
+dist/
+.cache/
+*.log
+.DS_Store
+test-output/
+
+# Never commit personal data. Fixtures are synthetic and live in tests/.
+Timeline*.json
+timeline*.json
+location-history*.json
+Records.json
+/photos/
+/private/
+*.heic
+*.HEIC
+*.jpg
+*.jpeg
+*.JPG
+*.JPEG
+*.mp4
+*.mov
