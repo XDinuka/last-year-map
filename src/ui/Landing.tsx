@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 const FAQ: [string, string][] = [
   ['Where do my Timeline and photos go?', 'Nowhere. Your browser reads them and makes the video on your own device. There is no account and no upload, and nothing is kept when you close the page.'],
-  ['Which phones work?', 'Timeline files from Android work today. The iPhone file cannot be read yet.'],
+  ['Which phones work?', 'Both Android and iPhone, as long as Timeline is turned on in Google Maps.'],
   ['Which browser do I need?', 'A recent Chrome or Edge, or Safari 16.4 or later. A computer is fastest, and you can move the file there from your phone.'],
   ['What counts as a trip?', 'Any time you go at least 50 km from home and come back. You can change that distance, rename places and leave trips out.'],
   ['Do I have to add photos?', 'No. The video works with routes alone. If you add photos, up to about 60 looks best.'],
@@ -29,7 +29,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
       </div>
       <h2>How it works</h2>
       <ol>
-        <li><h3>Export your Timeline</h3><p>On your Android phone, open Settings → Location → Location services → Timeline → Export Timeline data.</p></li>
+        <li><h3>Export your Timeline</h3><p>Android: Settings → Location → Location services → Timeline. iPhone: Google Maps → your profile → Settings → Personal content. Then choose Export Timeline data.</p></li>
         <li><h3>Check your trips</h3><p>The app finds your home and your trips. Rename places or turn off any trip you would rather not show.</p></li>
         <li><h3>Add photos</h3><p>Each one drops onto the map when the route reaches the place where you took it.</p></li>
         <li><h3>Download the video</h3><p>Preview it, change the title, then save an upright MP4 for Stories, Reels or a group chat.</p></li>

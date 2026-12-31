@@ -39,9 +39,9 @@ Chrome or Edge, or Safari 16.4 or later.
 
 ## Not done yet
 
-- **iPhone Timeline files.** They are recognised and refused with a message. The
-  reader needs a real sample; it should fill the same model as `parseTimeline`.
 - Music track.
+- The iPhone reader follows the documented file layout and is tested on synthetic
+  files only. It has not been tried on a real export.
 
 ## Credits
 

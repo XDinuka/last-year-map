@@ -2,7 +2,7 @@ import type { LatLon, Move, Point, TimelineData, Visit } from './types';
 import { km, lastAtOrBefore } from './math';
 
 export class TimelineError extends Error {
-  constructor(readonly code: 'not-json' | 'ios' | 'takeout' | 'unknown' | 'empty', message: string) { super(message); }
+  constructor(readonly code: 'not-json' | 'takeout' | 'unknown' | 'empty', message: string) { super(message); }
 }
 
 const num = '(-?\\d+(?:\\.\\d+)?)';
@@ -21,26 +21,42 @@ export function isoOffset(iso: string): number | null {
   if (m) return (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]);
   return /Z$/i.test(iso) ? 0 : null;
 }
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/** Local offset for a segment. Times written in UTC say nothing about local
+ *  time, so there it is estimated from the longitude. */
+function offsetFor(iso: string, seg: any): number {
+  const written = isoOffset(iso);
+  if (written) return written;
+  const at = parseLatLng(seg.visit?.topCandidate?.placeLocation) ?? parseLatLng(seg.activity?.start) ?? parseLatLng(seg.timelinePath?.[0]?.point);
+  return at && !/[+-]00:?00$/.test(iso) ? Math.round(at.lon / 15) * 60 : 0;
+}
+function pathTime(p: any, start: number, end: number): number {
+  if (p?.time !== undefined) return Date.parse(p.time);
+  const min = parseFloat(p?.durationMinutesOffsetFromStartTime);
+  return Math.min(end, start + min * 60000);
+}
 export const yearOf = (t: number, offsetMin: number) => new Date(t + offsetMin * 60000).getUTCFullYear();
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-/** Reads the Android on-device export (`semanticSegments`), split by local year. */
+/**
+ * Reads either on-device export, split by local year. Android wraps its
+ * segments in `semanticSegments`. The iPhone file is the bare list, with `geo:`
+ * strings, numbers written as text, activity types such as "in train", all
+ * paths grouped at the end, and path times as whole minutes from the start.
+ */
 export function parseTimeline(json: any): Map<number, TimelineData> {
-  if (Array.isArray(json)) {
-    throw new TimelineError('ios', 'This looks like the iPhone export. Only the Android export format is supported so far.');
-  }
   if (!json || typeof json !== 'object') throw new TimelineError('unknown', 'This file is not a Google Maps Timeline export.');
   if (Array.isArray(json.timelineObjects) || Array.isArray(json.locations)) {
     throw new TimelineError('takeout', 'This is an old Google Takeout file. Export Timeline data from the phone instead.');
   }
-  if (!Array.isArray(json.semanticSegments)) throw new TimelineError('unknown', 'This file is not a Google Maps Timeline export.');
+  const segments = Array.isArray(json) ? json : json.semanticSegments;
+  if (!Array.isArray(segments) || (segments.length > 0 && !segments.some((s) => s?.startTime))) throw new TimelineError('unknown', 'This file is not a Google Maps Timeline export.');
 
   const years = new Map<number, TimelineData>();
-  for (const seg of json.semanticSegments) {
+  for (const seg of segments) {
     const start = Date.parse(seg?.startTime), end = Date.parse(seg?.endTime);
     if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) continue;
-    const offA = seg.startTimeTimezoneUtcOffsetMinutes ?? isoOffset(seg.startTime) ?? 0;
-    const offB = seg.endTimeTimezoneUtcOffsetMinutes ?? isoOffset(seg.endTime) ?? offA;
+    const offA = seg.startTimeTimezoneUtcOffsetMinutes ?? offsetFor(seg.startTime, seg);
+    const offB = seg.endTimeTimezoneUtcOffsetMinutes ?? offsetFor(seg.endTime, seg);
     const year = yearOf(start, offA);
     // Segments that straddle New Year belong to neither year.
     if (year !== yearOf(end, offB)) continue;
@@ -50,7 +66,7 @@ export function parseTimeline(json: any): Map<number, TimelineData> {
 
     if (Array.isArray(seg.timelinePath)) {
       for (const p of seg.timelinePath) {
-        const at = parseLatLng(p?.point), t = Date.parse(p?.time);
+        const at = parseLatLng(p?.point), t = pathTime(p, start, end);
         if (at && Number.isFinite(t) && yearOf(t, offA) === year) { d.points.push({ t, ...at }); used = true; }
       }
     }
@@ -66,7 +82,7 @@ export function parseTimeline(json: any): Map<number, TimelineData> {
       d.moves.push({
         start, end, from, to,
         km: Number.isFinite(m) && m > 0 ? m / 1000 : km(from, to),
-        type: String(seg.activity.topCandidate?.type ?? 'UNKNOWN').toUpperCase(),
+        type: String(seg.activity.topCandidate?.type ?? 'UNKNOWN').trim().toUpperCase().replace(/[\s-]+/g, '_'),
       });
       d.points.push({ t: start, ...from }, { t: end, ...to });
       used = true;

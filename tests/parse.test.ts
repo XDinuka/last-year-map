@@ -32,8 +32,14 @@ describe('parseTimeline', () => {
     expect(d.visits.length).toBeGreaterThan(20);
     expect(d.moves.some((m) => m.type === 'FLYING')).toBe(true);
   });
+  it('estimates local time where the file only has UTC', () => {
+    const v = (startTime: string, endTime: string) => ({ startTime, endTime, visit: { topCandidate: { placeLocation: 'geo:35.68,139.76' } } });
+    const y = parseTimeline([v('2024-12-31T16:00:00Z', '2024-12-31T20:00:00Z')]);
+    expect([...y.keys()]).toEqual([2025]);
+  });
   it('explains files it cannot read', () => {
-    expect(code([{ startTime: 'x' }])).toBe('ios');
+    expect(code([{ hello: 1 }])).toBe('unknown');
+    expect(code([])).toBe('empty');
     expect(code({ timelineObjects: [] })).toBe('takeout');
     expect(code({ hello: 1 })).toBe('unknown');
     expect(code(null)).toBe('unknown');

@@ -80,3 +80,21 @@ export const pacific: FakeYear = {
     { on: '2025-09-01', legs: [{ to: [-37.0082, 174.785], hours: 2 }, { to: [-33.393, -70.7858], hours: 1, fly: true }, { to: [-33.4489, -70.6693], hours: 90 }, { to: [-33.393, -70.7858], hours: 2 }, { to: [-37.0082, 174.785], hours: 1, fly: true }, { to: [-36.8, 174.75], hours: 0 }] },
   ],
 };
+
+/** The same journeys as the iPhone app writes them. */
+export function asIphone(android: ReturnType<typeof fakeTimeline>) {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const geo = (s: string) => `geo:${s.split(',').map((v) => parseFloat(v).toFixed(6)).join(',')}`;
+  const out = android.semanticSegments.map(({ startTime, endTime, visit, activity, timelinePath }: any) => ({
+    endTime, startTime,
+    ...(visit && { visit: { hierarchyLevel: '0', probability: '0.90', topCandidate: { probability: '0.80', semanticType: 'Unknown', placeID: 'x', placeLocation: geo(visit.topCandidate.placeLocation.latLng) } } }),
+    ...(activity && { activity: {
+      start: geo(activity.start.latLng), end: geo(activity.end.latLng), distanceMeters: activity.distanceMeters.toFixed(6),
+      topCandidate: { type: activity.topCandidate.type.toLowerCase().replaceAll('_', ' '), probability: '0.90' },
+    } }),
+    ...(timelinePath && { timelinePath: timelinePath.map((p: any) => ({
+      point: geo(p.point), durationMinutesOffsetFromStartTime: String(Math.floor((Date.parse(p.time) - Date.parse(startTime)) / 60000)),
+    })) }),
+  }));
+  return [...out.filter((s) => !s.timelinePath), ...out.filter((s) => s.timelinePath)];
+}

@@ -54,7 +54,8 @@ export function dropJumps(points: Point[], moves: Move[]): Point[] {
     const d = km(a, b);
     if (d < 1) return true;
     const limit = within(trains, a.t, b.t) ? MAX_TRAIN_KMH : MAX_KMH;
-    return d / Math.max(1 / 3600, (b.t - a.t) / HOUR) <= limit || within(flights, a.t, b.t);
+    // iPhone path times are cut to whole minutes, so allow one minute more.
+    return d / ((b.t - a.t + MIN) / HOUR) <= limit || within(flights, a.t, b.t);
   };
   const out: Point[] = [];
   let rejected: Point[] = [];

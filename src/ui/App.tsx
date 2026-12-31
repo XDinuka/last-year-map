@@ -122,11 +122,12 @@ export function App() {
         {step === 'file' && (
           <section>
             <h2>Add your Timeline</h2>
-            <Drop accept=".json,application/json" onFiles={load}><strong>Choose Timeline.json</strong><span>or drop it here</span></Drop>
+            <Drop accept=".json,application/json" onFiles={load}><strong>Choose your Timeline file</strong><span>or drop it here</span></Drop>
             <h3>How to get the file</h3>
+            <p className="hint">It is usually called Timeline.json on Android and location-history.json on iPhone.</p>
             <dl>
               <dt>Android</dt><dd>Phone Settings → Location → Location services → Timeline → Export Timeline data</dd>
-              <dt>iPhone</dt><dd>Google Maps → your profile → Settings → Personal content → Export Timeline data. <em>The iPhone file cannot be read yet.</em></dd>
+              <dt>iPhone</dt><dd>Google Maps → your profile → Settings → Personal content → Export Timeline data.</dd>
             </dl>
           </section>
         )}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { km } from '../src/engine/math';
 import { dropJumps } from '../src/engine/trips';
-import { fakeTimeline, irish, pacific } from './fixtures';
+import { asIphone, fakeTimeline, irish, pacific } from './fixtures';
 import { getAtlas, setup } from './helpers';
 
 describe('trips', () => {
@@ -50,6 +50,17 @@ describe('trips', () => {
     expect(a.country({ lat: 0, lon: -30 })).toBe('');
     expect(await a.placeName({ lat: 48.85, lon: 2.35 })).toBe('Paris');
     expect((await setup(pacific)).trips.map((t) => t.destination.name)).toEqual(['Rotorua', 'Honolulu', 'Santiago']);
+  });
+  it.each([['irish', irish], ['pacific', pacific]])('reads the %s year alike from Android and iPhone', async (_, f) => {
+    const { parseTimeline } = await import('../src/engine/parse');
+    const { detectHome, detectTrips } = await import('../src/engine/trips');
+    const a = await setup(f), d = parseTimeline(asIphone(fakeTimeline(f))).get(2025)!;
+    expect(d.points).toHaveLength(a.data.points.length);
+    expect(dropJumps(d.points, d.moves)).toHaveLength(d.points.length);
+    const home = detectHome(d), trips = await detectTrips(d, home, a.atlas);
+    expect(km(home, a.home)).toBeLessThan(0.01);
+    const view = (t: (typeof trips)[0]) => [t.destination.name, t.tour, Math.round(t.km), t.pieces.map((p) => p.flight)];
+    expect(trips.map(view)).toEqual(a.trips.map(view));
   });
   it('never mixes in another year', async () => {
     const f = fakeTimeline(irish);
