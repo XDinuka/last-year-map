@@ -8,6 +8,11 @@ const FAQ: [string, string][] = [
   ['Do I have to add photos?', 'No. The video works with routes alone. If you add photos, up to about 60 looks best.'],
 ];
 
+const PROJECTS: [name: string, url: string, about: string][] = [
+  ['KoSalli', 'https://xdinuka.com/apps/KoSalli/', 'An Android app that turns bank SMS alerts into a clear spending history, entirely on your phone.'],
+  ['myCounsellor.lk', 'https://mycounsellor.lk/', 'Confidential online counselling in Sri Lanka with verified counsellors, in Sinhala or English.'],
+];
+
 export function Landing({ onStart }: { onStart: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -37,6 +42,10 @@ export function Landing({ onStart }: { onStart: () => void }) {
       <h2>Questions</h2>
       <dl>{FAQ.map(([q, a]) => <div key={q}><dt>{q}</dt><dd>{a}</dd></div>)}</dl>
       <button type="button" className="primary" onClick={onStart}>Make my video</button>
+      <h2>More projects</h2>
+      <ul className="projects">
+        {PROJECTS.map(([name, url, about]) => <li key={url}><a href={url} target="_blank" rel="noopener">{name}</a><p>{about}</p></li>)}
+      </ul>
     </div>
   );
 }
