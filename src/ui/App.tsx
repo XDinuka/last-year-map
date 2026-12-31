@@ -1,38 +1,28 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LatLon, Settings } from '../engine/types';
 import type { PhotoMatch, PhotoQuery } from '../engine/photos';
+import { type Soundtrack, cutMusic } from '../engine/music';
 import type { TripInfo } from '../engine/worker';
 import { call, progressTo, ready } from './engine';
 import { type Photo, forget, readPhoto, sendPicture } from './photos';
 import { Landing } from './Landing';
+import { Drop } from './Drop';
+import { MusicStep, type Song, clock } from './Music';
 import { HomeMap } from './HomeMap';
 import { Player } from './Player';
 
 interface TripRow extends TripInfo { on: boolean }
-type Step = 'file' | 'trips' | 'photos' | 'video';
-const STEPS: [Step, string][] = [['file', 'Timeline'], ['trips', 'Trips'], ['photos', 'Photos'], ['video', 'Video']];
+interface Support { 1080: boolean; 720: boolean; sound: boolean }
+type Step = 'file' | 'trips' | 'photos' | 'music' | 'video';
+const STEPS: [Step, string][] = [['file', 'Timeline'], ['trips', 'Trips'], ['photos', 'Photos'], ['music', 'Music'], ['video', 'Video']];
 const n0 = (v: number) => Math.round(v).toLocaleString('en-US');
 const day = (t: number, offset: number) => new Date(t + offset * 60000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const query = ({ id, time, lat, lon }: Photo): PhotoQuery => ({ id, time, lat, lon });
 
-function Drop({ accept, multiple, onFiles, children }: { accept: string; multiple?: boolean; onFiles: (f: File[]) => void; children: ReactNode }) {
-  const [over, setOver] = useState(false);
-  return (
-    <label
-      className={over ? 'drop over' : 'drop'}
-      onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-      onDrop={(e) => { e.preventDefault(); setOver(false); onFiles([...e.dataTransfer.files]); }}
-    >
-      <input type="file" accept={accept} multiple={multiple} onChange={(e) => { onFiles([...e.target.files ?? []]); e.target.value = ''; }} />
-      {children}
-    </label>
-  );
-}
-
 export function App() {
   const [started, setStarted] = useState(false);
   const [step, setStep] = useState<Step>('file');
-  const [support, setSupport] = useState<{ 1080: boolean; 720: boolean } | null>(null);
+  const [support, setSupport] = useState<Support | null>(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [years, setYears] = useState<{ year: number; points: number }[]>([]);
@@ -44,6 +34,7 @@ export function App() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [matches, setMatches] = useState<Map<string, PhotoMatch>>(new Map());
   const [unread, setUnread] = useState<string[]>([]);
+  const [song, setSong] = useState<Song | null>(null);
   const [settings, setSettings] = useState<Settings>({ title: '', closing: '', seconds: 60 });
 
   const run = useCallback(async (label: string, job: () => Promise<void>) => {
@@ -97,7 +88,7 @@ export function App() {
   });
   const on = trips.filter((t) => t.on), total = on.reduce((s, t) => s + t.km, 0);
   const edit = (id: string, change: Partial<TripRow>) => setTrips((l) => l.map((t) => (t.id === id ? { ...t, ...change } : t)));
-  const can: Record<Step, boolean> = { file: true, trips: !!home, photos: on.length > 0, video: on.length > 0 };
+  const can: Record<Step, boolean> = { file: true, trips: !!home, photos: on.length > 0, music: on.length > 0, video: on.length > 0 };
   const noVideo = support && !support[1080] && !support[720];
   const used = photos.filter((p) => matches.get(p.id)?.status !== 'other-year');
 
@@ -181,11 +172,13 @@ export function App() {
                 onCrop={(cx, cy) => setPhotos((l) => l.map((x) => (x.id === p.id ? { ...x, cx, cy } : x)))}
                 onRemove={() => { forget(p); setPhotos((l) => l.filter((x) => x.id !== p.id)); }} />)}
             </ul>
-            <button type="button" className="primary" disabled={!!busy} onClick={() => setStep('video')}>Next: video</button>
+            <button type="button" className="primary" disabled={!!busy} onClick={() => setStep('music')}>Next: music</button>
           </section>
         )}
 
-        {step === 'video' && <Video {...{ settings, setSettings, edits, photos, year, support }} />}
+        {step === 'music' && <MusicStep song={song} seconds={settings.seconds} onSong={setSong} onSeconds={(seconds) => setSettings((s) => ({ ...s, seconds }))} onNext={() => setStep('video')} />}
+
+        {step === 'video' && <Video {...{ settings, setSettings, edits, photos, song, year, support }} />}
       </main>
       {footer}
     </div>
@@ -223,9 +216,9 @@ function PhotoCard({ photo: p, match, trips, year, onCrop, onRemove }: {
   );
 }
 
-function Video({ settings, setSettings, edits, photos, year, support }: {
-  settings: Settings; setSettings: (s: Settings) => void; edits: { id: string; name: string; tour: boolean }[]; photos: Photo[]; year: number;
-  support: { 1080: boolean; 720: boolean } | null;
+function Video({ settings, setSettings, edits, photos, song, year, support }: {
+  settings: Settings; setSettings: (s: Settings) => void; edits: { id: string; name: string; tour: boolean }[]; photos: Photo[]; song: Song | null; year: number;
+  support: Support | null;
 }) {
   const [built, setBuilt] = useState<{ frames: number; fps: number; warnings: string[]; stamp: number } | null>(null);
   const [error, setError] = useState('');
@@ -234,6 +227,9 @@ function Video({ settings, setSettings, edits, photos, year, support }: {
   const [video, setVideo] = useState<{ url: string; file: File } | null>(null);
   const queries = useMemo(() => photos.map(query), [photos]);
   const best = support?.[1080] ? '1080' : '720', chosen = support?.[size] ? size : best;
+
+  const sound = useMemo<Soundtrack | null>(() => song && cutMusic(song.channels, song.rate, song.start, settings.seconds), [song, settings.seconds]);
+  const LENGTHS = [30, 45, 60, 90, 120];
 
   useEffect(() => {
     setVideo(null);
@@ -253,7 +249,7 @@ function Video({ settings, setSettings, edits, photos, year, support }: {
     // Phones stop work when the screen locks.
     const lock = await navigator.wakeLock?.request('screen').catch(() => null);
     try {
-      const data = await call('export', [chosen]);
+      const data = await call('export', [chosen, support?.sound ? sound : null]);
       const file = new File([data], `my-${year}-journey.mp4`, { type: 'video/mp4' });
       setVideo({ url: URL.createObjectURL(file), file });
     } catch (e) { if ((e as Error).name !== 'AbortError') setError(`Export failed. ${(e as Error).message}${chosen === '1080' && support?.[720] ? ' Try 720 × 1280.' : ''}`); }
@@ -264,18 +260,19 @@ function Video({ settings, setSettings, edits, photos, year, support }: {
   const shareable = !!video && !!navigator.canShare?.({ files: [video.file] });
   return (
     <section className="video">
-      <div>{built ? <Player key={built.stamp} frames={built.frames} fps={built.fps} paused={exporting} /> : <div className="player"><div className="loading">Preparing your video…</div></div>}</div>
+      <div>{built ? <Player key={built.stamp} frames={built.frames} fps={built.fps} sound={sound} paused={exporting} /> : <div className="player"><div className="loading">Preparing your video…</div></div>}</div>
       <div className="panel">
         <h2>Your video</h2>
         <fieldset disabled={exporting}>
           <label>Title<input type="text" maxLength={40} value={settings.title} onChange={(e) => setSettings({ ...settings, title: e.target.value })} /></label>
           <label>Closing line<input type="text" maxLength={40} value={settings.closing} onChange={(e) => setSettings({ ...settings, closing: e.target.value })} /></label>
-          <label>Length<select value={settings.seconds} onChange={(e) => setSettings({ ...settings, seconds: +e.target.value })}>{[30, 45, 60, 90, 120].map((s) => <option key={s} value={s}>{s} seconds</option>)}</select></label>
+          <label>Length<select value={settings.seconds} onChange={(e) => setSettings({ ...settings, seconds: +e.target.value })}>{LENGTHS.map((s) => <option key={s} value={s}>{s} seconds</option>)}{!LENGTHS.includes(settings.seconds) && <option value={settings.seconds}>{clock(settings.seconds)}, as long as your music</option>}</select></label>
           <label>Size<select value={chosen} onChange={(e) => setSize(e.target.value as '1080' | '720')}>
             <option value="1080" disabled={!support?.[1080]}>1080 × 1920</option>
             <option value="720" disabled={!support?.[720]}>720 × 1280, for slower phones</option>
           </select></label>
         </fieldset>
+        {sound && support && !support.sound && <p className="notice">This browser cannot save sound in the video, so the file will be silent. Use a recent Chrome, Edge or Safari, or add the music when you post it.</p>}
         {built?.warnings.map((w) => <p key={w} className="notice">{w}</p>)}
         {error && <p className="error" role="alert">{error}</p>}
         {exporting ? (
@@ -288,7 +285,7 @@ function Video({ settings, setSettings, edits, photos, year, support }: {
         ) : !video && <button type="button" className="primary" disabled={!built || !(support?.[1080] || support?.[720])} onClick={start}>Export MP4</button>}
         {video && (
           <div className="done">
-            <p>Your video is ready ({(video.file.size / 1048576).toFixed(0)} MB).</p>
+            <p>Your video is ready ({(video.file.size / 1048576).toFixed(0)} MB).{!sound && ' It has no sound. Go back to Music to add some, or add it when you post the video.'}</p>
             <a className="primary" href={video.url} download={video.file.name}>Download MP4</a>
             {shareable && <button type="button" onClick={() => void navigator.share({ files: [video.file] }).catch(() => {})}>Share or save to Photos</button>}
           </div>

@@ -41,11 +41,13 @@ Chrome or Edge, or Safari 16.4 or later.
 
 ## Not done yet
 
-- Music track.
 - The iPhone reader follows the documented file layout and is tested on synthetic
   files only. It has not been tried on a real export.
 
 ## Credits
+
+AAC encoder for browsers without one: `@mediabunny/aac-encoder` (MPL-2.0, with FFmpeg code
+under LGPL).
 
 Map data: [Natural Earth](https://www.naturalearthdata.com/) (public domain).
 Places: [GeoNames](https://www.geonames.org/) (CC BY 4.0). Font: Poppins (OFL).

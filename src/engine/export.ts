@@ -1,5 +1,6 @@
-import { BufferTarget, EncodedPacket, EncodedVideoPacketSource, Mp4OutputFormat, Output } from 'mediabunny';
+import { AudioSample, AudioSampleSource, BufferTarget, EncodedPacket, EncodedVideoPacketSource, Mp4OutputFormat, Output } from 'mediabunny';
 import { FPS } from './math';
+import type { Soundtrack } from './music';
 
 export interface VideoSize { width: number; height: number; bitrate: number; codecs: string[] }
 export const SIZES: Record<'1080' | '720', VideoSize> = {
@@ -23,14 +24,26 @@ export async function encoderConfig(size: VideoSize): Promise<VideoEncoderConfig
 /** Encodes `frames` frames drawn on `canvas` into a fast-start MP4. */
 export async function encodeVideo(
   canvas: OffscreenCanvas, size: VideoSize, frames: number,
-  draw: (frame: number) => void, onProgress: (done: number) => void, signal: AbortSignal,
+  draw: (frame: number) => void, onProgress: (done: number) => void, signal: AbortSignal, sound: Soundtrack | null = null,
 ): Promise<ArrayBuffer> {
   const config = await encoderConfig(size);
   if (!config) throw new Error('This browser cannot make H.264 video at this size.');
   const target = new BufferTarget(), output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
   const source = new EncodedVideoPacketSource('avc');
   output.addVideoTrack(source, { frameRate: FPS });
+  const audio = sound && new AudioSampleSource({ codec: 'aac', bitrate: 192_000 });
+  if (audio) output.addAudioTrack(audio);
   await output.start();
+  /** Adds one second of sound, from second `at`. */
+  const addSound = async (at: number) => {
+    if (!sound || !audio) return;
+    const { data, rate } = sound, n = data.length / 2, a = at * rate, b = Math.min(n, a + rate);
+    if (a >= b) return;
+    const part = new Float32Array((b - a) * 2);
+    part.set(data.subarray(a, b)); part.set(data.subarray(n + a, n + b), b - a);
+    const sample = new AudioSample({ data: part, format: 'f32-planar', numberOfChannels: 2, sampleRate: rate, timestamp: at });
+    try { await audio.add(sample); } finally { sample.close(); }
+  };
 
   let failure: Error | null = null, writes = Promise.resolve();
   const encoder = new VideoEncoder({
@@ -47,6 +60,7 @@ export async function encodeVideo(
     for (let i = 0; i < frames; i++) {
       signal.throwIfAborted();
       if (failure) throw failure;
+      if (i % FPS === 0) await addSound(i / FPS);
       draw(i);
       const frame = new VideoFrame(canvas, { timestamp: us(i), duration: us(i + 1) - us(i) });
       try { encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 }); } finally { frame.close(); }

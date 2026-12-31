@@ -7,6 +7,8 @@ import { detectHome, detectTrips } from './trips';
 import { type PhotoMatch, type PhotoQuery, matchPhotos } from './photos';
 import { type Scene, buildScene, cameraAt } from './scene';
 import { MapPainter, Renderer, type Sprites, ballSprite, font } from './render';
+import { canEncodeAudio } from 'mediabunny';
+import type { Soundtrack } from './music';
 import { SIZES, type SizeName, encodeVideo, encoderConfig } from './export';
 
 export interface TripInfo {
@@ -56,8 +58,12 @@ export const api = {
     atlas = await Atlas.create(base, detail);
     map = new MapPainter(atlas.base, atlas.detail);
     await map.init();
+    // Not every browser can encode AAC. Those get an encoder now, so that
+    // nothing needs to be fetched once the user has added data.
+    let sound = await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, bitrate: 192_000 }).catch(() => false);
+    if (!sound) sound = await import('@mediabunny/aac-encoder').then((m) => { m.registerAacEncoder(); return true; }, () => false);
     const [full, small] = await Promise.all([encoderConfig(SIZES[1080]), encoderConfig(SIZES[720])]);
-    return { 1080: !!full, 720: !!small };
+    return { 1080: !!full, 720: !!small, sound };
   },
 
   async load(file: File) {
@@ -141,14 +147,14 @@ export const api = {
     return createImageBitmap(preview.canvas);
   },
 
-  async export(sizeName: SizeName) {
+  async export(sizeName: SizeName, sound: Soundtrack | null) {
     if (!scene) throw new Error('The preview is not ready.');
     const s = scene, size = SIZES[sizeName], d = drawer(s, size.width);
     abort = new AbortController();
     let told = 0;
     return encodeVideo(d.canvas, size, s.frames, (i) => d.renderer.renderFrame(d.ctx, s, i), (done) => {
       if (performance.now() - told > 200 || done === s.frames) { told = performance.now(); postMessage({ progress: done / s.frames }); }
-    }, abort.signal);
+    }, abort.signal, sound);
   },
   async cancel() { abort?.abort(); },
 };

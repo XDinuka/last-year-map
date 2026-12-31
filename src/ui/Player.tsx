@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Soundtrack } from '../engine/music';
 import { call } from './engine';
+import { clock } from './Music';
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-
-export function Player({ frames, fps, paused }: { frames: number; fps: number; paused: boolean }) {
+export function Player({ frames, fps, sound, paused }: { frames: number; fps: number; sound: Soundtrack | null; paused: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -31,16 +31,24 @@ export function Player({ frames, fps, paused }: { frames: number; fps: number; p
   useEffect(() => {
     if (!playing) return;
     const from = frame >= frames - 1 ? 0 : frame, start = performance.now();
+    let audio: AudioContext | null = null;
+    if (sound) {
+      const n = sound.data.length / 2, node = (audio = new AudioContext()).createBufferSource();
+      node.buffer = audio.createBuffer(2, n, sound.rate);
+      for (const c of [0, 1]) node.buffer.copyToChannel(sound.data.subarray(c * n, (c + 1) * n) as Float32Array<ArrayBuffer>, c);
+      node.connect(audio.destination);
+      node.start(0, from / fps);
+    }
     let id = requestAnimationFrame(function tick(now) {
       const f = from + Math.floor(((now - start) / 1000) * fps);
       if (f >= frames - 1) { setFrame(frames - 1); setPlaying(false); return; }
       setFrame(Math.max(0, f));
       id = requestAnimationFrame(tick);
     });
-    return () => cancelAnimationFrame(id);
+    return () => { cancelAnimationFrame(id); void audio?.close(); };
     // Restarting on every frame would reset the clock.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing]);
+  }, [playing, sound]);
 
   return (
     <div className="player">
