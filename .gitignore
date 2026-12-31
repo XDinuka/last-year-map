@@ -20,3 +20,5 @@ Records.json
 *.JPEG
 *.mp4
 *.mov
+# The landing page sample, made from invented journeys.
+!public/demo.mp4

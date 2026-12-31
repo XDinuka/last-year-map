@@ -4,6 +4,7 @@ import type { PhotoMatch, PhotoQuery } from '../engine/photos';
 import type { TripInfo } from '../engine/worker';
 import { call, progressTo, ready } from './engine';
 import { type Photo, forget, readPhoto, sendPicture } from './photos';
+import { Landing } from './Landing';
 import { HomeMap } from './HomeMap';
 import { Player } from './Player';
 
@@ -29,6 +30,7 @@ function Drop({ accept, multiple, onFiles, children }: { accept: string; multipl
 }
 
 export function App() {
+  const [started, setStarted] = useState(false);
   const [step, setStep] = useState<Step>('file');
   const [support, setSupport] = useState<{ 1080: boolean; 720: boolean } | null>(null);
   const [busy, setBusy] = useState('');
@@ -99,10 +101,12 @@ export function App() {
   const noVideo = support && !support[1080] && !support[720];
   const used = photos.filter((p) => matches.get(p.id)?.status !== 'other-year');
 
+  const footer = <footer>Map data: Natural Earth · Places: <a href="https://www.geonames.org/" rel="noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>)</footer>;
+  if (!started) return <div className="app"><Landing onStart={() => { setStarted(true); scrollTo(0, 0); }} />{footer}</div>;
   return (
     <div className="app">
       <header>
-        <h1>Year in Travel</h1>
+        <h1><button type="button" className="brand" title="About this app" disabled={!!busy} onClick={() => setStarted(false)}>Year in Travel</button></h1>
         <p className="private">Your Timeline and photos stay on this device. Nothing is uploaded.</p>
         <nav aria-label="Steps">
           {STEPS.map(([id, name], i) => (
@@ -182,7 +186,7 @@ export function App() {
 
         {step === 'video' && <Video {...{ settings, setSettings, edits, photos, year, support }} />}
       </main>
-      <footer>Map data: Natural Earth · Places: <a href="https://www.geonames.org/" rel="noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>)</footer>
+      {footer}
     </div>
   );
 }

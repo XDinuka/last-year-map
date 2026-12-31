@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 
 // Lets the browser itself enforce the promise that nothing leaves the device.
 const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; "
-  + "connect-src 'self'; worker-src 'self' blob:; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
+  + "connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
 
 export default defineConfig({
   // Relative, so that the build works in a GitHub Pages subfolder.
