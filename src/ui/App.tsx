@@ -92,7 +92,7 @@ export function App() {
   const noVideo = support && !support[1080] && !support[720];
   const used = photos.filter((p) => matches.get(p.id)?.status !== 'other-year');
 
-  const footer = <footer>Map data: Natural Earth · Places: <a href="https://www.geonames.org/" rel="noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>)</footer>;
+  const footer = <footer>Map data: Natural Earth · Places: <a href="https://www.geonames.org/" rel="noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>)<p>Built by <a href="https://xdinuka.com/" target="_blank" rel="noopener">Dinuka</a> and Claude</p></footer>;
   if (!started) return <div className="app"><Landing onStart={() => { setStarted(true); scrollTo(0, 0); }} />{footer}</div>;
   return (
     <div className="app">

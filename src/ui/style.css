@@ -66,3 +66,4 @@ footer { margin-top: 48px; color: var(--soft); font-size: 13px; }
 .song { display: grid; gap: 14px; justify-items: start; } .song h3 { overflow-wrap: anywhere; } .song small { color: var(--soft); font-weight: 400; } .song audio { width: 100%; max-width: 480px; }
 .song label { display: grid; gap: 6px; width: 100%; max-width: 480px; color: var(--soft); } .song input { accent-color: var(--accent); width: 100%; } .song .hint { margin: 0; }
 .suggest { width: 100%; background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; padding: 14px 16px; } .suggest p { margin: 0 0 10px; }
+footer p { margin: 10px 0 0; font-size: 15px; }
