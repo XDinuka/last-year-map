@@ -63,7 +63,6 @@ footer { margin-top: 48px; color: var(--soft); font-size: 13px; }
 .brand { background: none; border: 0; padding: 0; min-height: 0; font-weight: 600; }
 @media (max-width: 680px) { .hero { grid-template-columns: 1fr; gap: 32px; } .hero figure { max-width: 280px; margin: 0 auto; } .landing ol { grid-template-columns: 1fr; } }
 .nobreak { white-space: nowrap; }
-.projects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 24px 40px; } .projects a { font-weight: 600; font-size: 17px; } .projects p { margin: 4px 0 0; color: var(--soft); }
 .song { display: grid; gap: 14px; justify-items: start; } .song h3 { overflow-wrap: anywhere; } .song small { color: var(--soft); font-weight: 400; } .song audio { width: 100%; max-width: 480px; }
 .song label { display: grid; gap: 6px; width: 100%; max-width: 480px; color: var(--soft); } .song input { accent-color: var(--accent); width: 100%; } .song .hint { margin: 0; }
 .suggest { width: 100%; background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; padding: 14px 16px; } .suggest p { margin: 0 0 10px; }
